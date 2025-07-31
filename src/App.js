@@ -1,85 +1,175 @@
-import { useEffect, useState } from "react";
-import { db } from "./firebase";
-import { collection, addDoc } from "firebase/firestore";
-import { useAuth, AuthProvider } from "./AuthContext";
+import React, { useState, useEffect } from "react";
+import "./App.css";
+import { auth, db } from "./firebase";
+import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
+import { signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
+import {
+  collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  where
+} from "firebase/firestore";
 
 function App() {
-  const { user, login, logout } = useAuth();
-  const [amount, setAmount] = useState("");
-  const [notes, setNotes] = useState("");
-  const [category, setCategory] = useState("Food");
+  const [user, setUser] = useState(null);
+  const [expenses, setExpenses] = useState([]);
+  const [form, setForm] = useState({ amount: "", notes: "", category: "food", id: null });
 
-  const expensesCol = collection(db, "expenses");
+  useEffect(() => {
+    const unsubscribe = auth.onAuthStateChanged(setUser);
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const q = query(collection(db, "expenses"), where("uid", "==", user.uid));
+    const unsub = onSnapshot(q, (snap) => {
+      const data = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+      setExpenses(data);
+    });
+    return unsub;
+  }, [user]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await addDoc(expensesCol, {
-      amount: parseFloat(amount),
-      notes,
-      category,
-      userId: user.uid,
-      timestamp: new Date(),
-    });
-    setAmount("");
-    setNotes("");
-    setCategory("Food");
-    alert("Expense added!");
+    const data = {
+      amount: parseFloat(form.amount),
+      notes: form.notes,
+      category: form.category,
+      uid: user.uid
+    };
+
+    if (form.id) {
+      const ref = doc(db, "expenses", form.id);
+      await updateDoc(ref, data);
+    } else {
+      await addDoc(collection(db, "expenses"), data);
+    }
+
+    setForm({ amount: "", notes: "", category: "food", id: null });
   };
+
+  const handleEdit = (exp) => {
+    setForm(exp);
+  };
+
+  const handleDelete = async (id) => {
+    await deleteDoc(doc(db, "expenses", id));
+  };
+
+  const login = () => signInWithPopup(auth, new GoogleAuthProvider());
+  const logout = () => signOut(auth);
+
+  // 🔵 Define pieData and COLORS
+  const categoryTotals = expenses.reduce((acc, exp) => {
+    acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
+    return acc;
+  }, {});
+  const pieData = Object.entries(categoryTotals).map(([name, value]) => ({ name, value }));
+  //const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff8042", "#8dd1e1", "#d0ed57"];
+  const COLORS = ["#FF6B6B", "#4ECDC4", "#FFD93D", "#1A535C", "#FF9F1C", "#2E86AB"];
+
 
   if (!user) {
     return (
-      <div style={{ textAlign: "center", marginTop: "100px" }}>
-        <h1 style={{ fontSize: "2.5rem", marginBottom: "20px" }}>Spend Wisely</h1>
-        <button onClick={login} style={{ padding: "10px 20px", fontSize: "1rem" }}>
-          Sign In with Google
-        </button>
+      <div className="container" style={{ textAlign: "center" }}>
+        <h1>Spend Tracker</h1>
+        <button onClick={login} className="login">Sign in with Google</button>
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: "500px", margin: "50px auto", padding: "20px" }}>
-      <h2>Welcome, {user.displayName}</h2>
-      <button onClick={logout} style={{ marginBottom: "20px" }}>Sign Out</button>
+    <div className="container">
+      <header>
+        <h2>Welcome, {user.displayName}</h2>
+        <button onClick={logout} className="logout">Logout</button>
+      </header>
 
       <form onSubmit={handleSubmit}>
         <input
           type="number"
           placeholder="Amount"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          value={form.amount}
+          onChange={(e) => setForm({ ...form, amount: e.target.value })}
           required
-          style={{ display: "block", marginBottom: "10px", width: "100%" }}
         />
         <input
           type="text"
           placeholder="Notes"
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          required
-          style={{ display: "block", marginBottom: "10px", width: "100%" }}
+          value={form.notes}
+          onChange={(e) => setForm({ ...form, notes: e.target.value })}
         />
         <select
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          style={{ display: "block", marginBottom: "10px", width: "100%" }}
+          value={form.category}
+          onChange={(e) => setForm({ ...form, category: e.target.value })}
         >
-          <option value="Food">Food</option>
-          <option value="Travel">Travel</option>
-          <option value="Bills">Bills</option>
-          <option value="Entertainment">Entertainment</option>
-          <option value="Others">Others</option>
+          <option value="food">Food</option>
+          <option value="entertainment">Entertainment</option>
+          <option value="education">Education</option>
+          <option value="debit">Debit</option>
         </select>
-        <button type="submit" style={{ padding: "10px 20px" }}>Add Expense</button>
+        <button type="submit">{form.id ? "Update" : "Add"} Expense</button>
       </form>
+
+      <ul>
+        {expenses.map((exp) => (
+          <li key={exp.id}>
+            <div>
+              <p><strong>₹{exp.amount}</strong> - {exp.category}</p>
+              <p>{exp.notes}</p>
+            </div>
+            <div className="actions">
+              <button onClick={() => handleEdit(exp)}>Edit</button>
+              <button onClick={() => handleDelete(exp.id)} className="delete">Delete</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {/* 🔵 Pie Chart for Category-wise Expense */}
+      <div style={{ marginTop: "40px", display: "flex", justifyContent: "center", flexDirection: "column", alignItems: "center" }}>
+  <h3 style={{ fontSize: "1.5rem", marginBottom: "20px" }}>
+    Expense Breakdown by Category
+  </h3>
+  <PieChart width={500} height={400}>
+    <Pie
+      data={pieData}
+      dataKey="value"
+      nameKey="name"
+      cx="50%"
+      cy="50%"
+      outerRadius={120}
+      innerRadius={60}
+      paddingAngle={4}
+      cornerRadius={10}
+      labelLine={true}
+      label={({ name, value, percent }) => `${name} ₹${value} (${(percent * 100).toFixed(0)}%)`}
+    >
+      {pieData.map((entry, index) => (
+        <Cell
+          key={`cell-${index}`}
+          fill={COLORS[index % COLORS.length]}
+        />
+      ))}
+    </Pie>
+    <Tooltip formatter={(value) => `₹${value}`} />
+    <Legend
+      layout="horizontal"
+      verticalAlign="bottom"
+      align="center"
+      wrapperStyle={{ marginTop: "20px" }}
+    />
+  </PieChart>
+</div>
+
+
     </div>
   );
 }
 
-export default function RootApp() {
-  return (
-    <AuthProvider>
-      <App />
-    </AuthProvider>
-  );
-}
+export default App;
