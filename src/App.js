@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import "./App.css";
 import { auth, db } from "./firebase";
-import { PieChart, Pie, Cell, Tooltip, Legend } from "recharts";
+import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { signInWithPopup, GoogleAuthProvider, signOut } from "firebase/auth";
 import {
   collection,
@@ -53,26 +53,17 @@ function App() {
     setForm({ amount: "", notes: "", category: "food", id: null });
   };
 
-  const handleEdit = (exp) => {
-    setForm(exp);
-  };
-
-  const handleDelete = async (id) => {
-    await deleteDoc(doc(db, "expenses", id));
-  };
-
+  const handleEdit = (exp) => setForm(exp);
+  const handleDelete = async (id) => await deleteDoc(doc(db, "expenses", id));
   const login = () => signInWithPopup(auth, new GoogleAuthProvider());
   const logout = () => signOut(auth);
 
-  // 🔵 Define pieData and COLORS
   const categoryTotals = expenses.reduce((acc, exp) => {
     acc[exp.category] = (acc[exp.category] || 0) + exp.amount;
     return acc;
   }, {});
   const pieData = Object.entries(categoryTotals).map(([name, value]) => ({ name, value }));
-  //const COLORS = ["#8884d8", "#82ca9d", "#ffc658", "#ff8042", "#8dd1e1", "#d0ed57"];
   const COLORS = ["#FF6B6B", "#4ECDC4", "#FFD93D", "#1A535C", "#FF9F1C", "#2E86AB"];
-
 
   if (!user) {
     return (
@@ -131,43 +122,45 @@ function App() {
         ))}
       </ul>
 
-      {/* 🔵 Pie Chart for Category-wise Expense */}
-      <div style={{ marginTop: "40px", display: "flex", justifyContent: "center", flexDirection: "column", alignItems: "center" }}>
-  <h3 style={{ fontSize: "1.5rem", marginBottom: "20px" }}>
-    Expense Breakdown by Category
-  </h3>
-  <PieChart width={500} height={400}>
-    <Pie
-      data={pieData}
-      dataKey="value"
-      nameKey="name"
-      cx="50%"
-      cy="50%"
-      outerRadius={120}
-      innerRadius={60}
-      paddingAngle={4}
-      cornerRadius={10}
-      labelLine={true}
-      label={({ name, value, percent }) => `${name} ₹${value} (${(percent * 100).toFixed(0)}%)`}
-    >
-      {pieData.map((entry, index) => (
-        <Cell
-          key={`cell-${index}`}
-          fill={COLORS[index % COLORS.length]}
-        />
-      ))}
-    </Pie>
-    <Tooltip formatter={(value) => `₹${value}`} />
-    <Legend
-      layout="horizontal"
-      verticalAlign="bottom"
-      align="center"
-      wrapperStyle={{ marginTop: "20px" }}
-    />
-  </PieChart>
-</div>
-
-
+      {/* 📱 Responsive Chart Section */}
+      <div style={{
+        marginTop: "40px",
+        width: "100%",
+        maxWidth: "700px",
+        marginInline: "auto",
+        padding: "0 10px",
+      }}>
+        <h3 style={{ fontSize: "1.5rem", textAlign: "center", marginBottom: "20px" }}>
+          Expense Breakdown by Category
+        </h3>
+        <ResponsiveContainer width="100%" height={300}>
+          <PieChart>
+            <Pie
+              data={pieData}
+              dataKey="value"
+              nameKey="name"
+              cx="50%"
+              cy="50%"
+              outerRadius={100}
+              innerRadius={50}
+              paddingAngle={4}
+              cornerRadius={10}
+              label={({ name, value, percent }) =>
+                `${name} ₹${value} (${(percent * 100).toFixed(0)}%)`
+              }
+            >
+              {pieData.map((entry, index) => (
+                <Cell
+                  key={`cell-${index}`}
+                  fill={COLORS[index % COLORS.length]}
+                />
+              ))}
+            </Pie>
+            <Tooltip formatter={(value) => `₹${value}`} />
+            <Legend verticalAlign="bottom" height={36} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
