@@ -9,15 +9,13 @@ import { getStorage } from "firebase/storage";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  apiKey: "AIzaSyDwA9DP8X1BWa4ULAlUsSO8Ri8EsAvrJlE",
-  authDomain: "spendwise-d9b90.firebaseapp.com",
-  projectId: "spendwise-d9b90",
-  storageBucket: "spendwise-d9b90.firebasestorage.app",
-  messagingSenderId: "581581030300",
-  appId: "1:581581030300:web:ca147bac6569d1306f3e59"
+  apiKey: "AIzaSyA-GHa4F6MiwwaPVjtlwoD5_7NULbZdrMg",
+  authDomain: "balaji-157.firebaseapp.com",
+  projectId: "balaji-157",
+  storageBucket: "balaji-157.firebasestorage.app",
+  messagingSenderId: "275955633145",
+  appId: "1:275955633145:web:b744316d01c0fd27984b28"
 };
-
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 export const provider = new GoogleAuthProvider();
